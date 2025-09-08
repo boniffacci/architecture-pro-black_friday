@@ -1,0 +1,121 @@
+name: sharding-repl-cache
+
+services:
+  # Config server реплика-сет
+  configsvr1:
+    image: mongo:7.0
+    container_name: configsvr1
+    command: mongod --configsvr --replSet configReplSet --port 27019
+    ports:
+      - "27019:27019"
+    volumes:
+      - configsvr1_data:/data/db
+
+  redis:
+    image: redis:7.0
+    container_name: redis
+    ports:
+      - "6379:6379"
+
+  configsvr2:
+    image: mongo:7.0
+    container_name: configsvr2
+    command: mongod --configsvr --replSet configReplSet --port 27019
+    volumes:
+      - configsvr2_data:/data/db
+
+  configsvr3:
+    image: mongo:7.0
+    container_name: configsvr3
+    command: mongod --configsvr --replSet configReplSet --port 27019
+    volumes:
+      - configsvr3_data:/data/db
+
+  # Shard1 реплика-сет
+  shard1a:
+    image: mongo:7.0
+    container_name: shard1a
+    command: mongod --shardsvr --replSet shard1ReplSet --port 27018
+    volumes:
+      - shard1a_data:/data/db
+
+  shard1b:
+    image: mongo:7.0
+    container_name: shard1b
+    command: mongod --shardsvr --replSet shard1ReplSet --port 27018
+    volumes:
+      - shard1b_data:/data/db
+
+  shard1c:
+    image: mongo:7.0
+    container_name: shard1c
+    command: mongod --shardsvr --replSet shard1ReplSet --port 27018
+    volumes:
+      - shard1c_data:/data/db
+
+  # Shard2 реплика-сет
+  shard2a:
+    image: mongo:7.0
+    container_name: shard2a
+    command: mongod --shardsvr --replSet shard2ReplSet --port 27020
+    volumes:
+      - shard2a_data:/data/db
+
+  shard2b:
+    image: mongo:7.0
+    container_name: shard2b
+    command: mongod --shardsvr --replSet shard2ReplSet --port 27020
+    volumes:
+      - shard2b_data:/data/db
+
+  shard2c:
+    image: mongo:7.0
+    container_name: shard2c
+    command: mongod --shardsvr --replSet shard2ReplSet --port 27020
+    volumes:
+      - shard2c_data:/data/db
+
+  # Mongos роутер
+  mongos:
+    image: mongo:7.0
+    container_name: mongos
+    depends_on:
+      - configsvr1
+      - configsvr2
+      - configsvr3
+      - shard1a
+      - shard1b
+      - shard1c
+      - shard2a
+      - shard2b
+      - shard2c
+    command: >
+      mongos --configdb configReplSet/configsvr1:27019,configsvr2:27019,configsvr3:27019 --port 27017 --bind_ip_all
+    ports:
+      - "27017:27017"
+
+  # Приложение
+  pymongo_api:
+    build:
+      context: api_app
+      dockerfile: Dockerfile
+    depends_on:
+      - mongos
+      - redis
+    ports:
+      - "8080:8080"
+    environment:
+      MONGODB_URL: "mongodb://mongos:27017"
+      MONGODB_DATABASE_NAME: "somedb"
+      REDIS_URL: "redis://redis:6379"
+
+volumes:
+  configsvr1_data:
+  configsvr2_data:
+  configsvr3_data:
+  shard1a_data:
+  shard1b_data:
+  shard1c_data:
+  shard2a_data:
+  shard2b_data:
+  shard2c_data:
